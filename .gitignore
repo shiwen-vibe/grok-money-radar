@@ -1,0 +1,9 @@
+.env
+.env.*
+seen.json
+radar_report.md
+*.key
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
