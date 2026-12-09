@@ -14,7 +14,7 @@
 **Grok Money Radar** 把这套经过市场验证的找需求流程打包成免费开源工具：
 
 - **不会写代码**：直接打开 `prompts/` 复制 3 段中文指令，配合 Grok 免费网页 + 任意支持跑代码的 AI 对话框，今晚就能走完 4 步核心闭环。
-- **会用命令行 / AI Agent**：克隆本仓库，装进 Claude Code / Cursor / Codex / Antigravity，一行命令每天自动扫 Reddit & YouTube 评论并踢掉广告和大项目。
+- **会用命令行 / AI Agent**：克隆本仓库，装进 Claude Code / Grok Build / Codex / Antigravity，一行命令每天自动扫 Reddit & YouTube 评论并踢掉广告和大项目。
 
 ---
 
@@ -22,7 +22,7 @@
 
 ```text
 grok-money-radar/
-├── SKILL.md                                  # Claude Code / Cursor / Codex / Antigravity 技能入口
+├── SKILL.md                                  # Claude Code / Grok Build / Codex / Antigravity 技能入口
 ├── docs/
 │   └── workflow.png                          # 4 步核心闭环总览图
 ├── prompts/
@@ -83,7 +83,7 @@ python scripts/find_real_demand.py `
 [✓] 钱包余额核验：$0.00 USD（单次 --max-calls 12 防刷爆）
 ```
 
-### 方式 3：装进 Claude Code / Cursor / Codex / Antigravity
+### 方式 3：装进 Claude Code / Grok Build / Codex / Antigravity
 把本仓库克隆到你的 Skills 目录，直接对 Agent 说：
 > “用 `grok-money-radar` 帮我围绕【你的细分方向】抓一轮真实吐槽，踢掉假需求，并输出一份产品改造清单。”
 
