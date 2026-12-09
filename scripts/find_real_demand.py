@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Pain-to-Cash Radar: Zero-subscription demand miner for Reddit, YouTube, TinyFish & HN.
+Grok Money Radar: Zero-subscription demand miner for Reddit, YouTube, TinyFish & HN.
 Uses only Python standard library. Reads MONID_API_KEY from environment (never hardcode keys).
 """
 import argparse
 import json
 import os
 import re
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -47,7 +48,7 @@ def monid_post(api_key: str, provider: str, endpoint: str, payload: dict, is_qp:
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "PainToCashRadar/1.0",
+            "User-Agent": "GrokMoneyRadar/1.0",
         },
         method="POST",
     )
@@ -62,7 +63,7 @@ def monid_post(api_key: str, provider: str, endpoint: str, payload: dict, is_qp:
 
 def fetch_hn_public(query: str, limit: int = 6):
     u = f"https://hn.algolia.com/api/v1/search_by_date?query={urllib.parse.quote(query)}&tags=story&hitsPerPage={limit}"
-    req = urllib.request.Request(u, headers={"User-Agent": "PainToCashRadar/1.0"})
+    req = urllib.request.Request(u, headers={"User-Agent": "GrokMoneyRadar/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             hits = json.loads(r.read().decode("utf-8")).get("hits", [])
@@ -171,6 +172,11 @@ def main():
     else:
         api_key = os.environ.get("MONID_API_KEY", "").strip()
         kws = [k.strip() for k in args.keywords.split(",") if k.strip()][:4]
+        if not api_key:
+            print(
+                "[WARN] MONID_API_KEY 未设置，已跳过 Reddit/YouTube 免费接口，仅拉取 HackerNews 公开源（请先设置环境变量 MONID_API_KEY）。",
+                file=sys.stderr,
+            )
         if api_key:
             for kw in kws:
                 if api_calls >= args.max_calls:
@@ -196,14 +202,28 @@ def main():
                         "url": p.get("url") or p.get("permalink") or "",
                         "engagement": p.get("numComments") or p.get("comments") or 0,
                     })
+                # Also pull YouTube search signals within the same free --max-calls budget
+                if api_calls < args.max_calls:
+                    st_yt, res_yt = monid_post(api_key, "sft", "/free/youtube/search", {"query": short_kw, "limit": 5})
+                    api_calls += 1
+                    videos = (res_yt.get("output") or {}).get("videos", []) if (st_yt == 200 and isinstance(res_yt, dict)) else []
+                    for v in videos:
+                        v_txt = v.get("description") or v.get("snippet") or ""
+                        raw_items.append({
+                            "source": "YouTube",
+                            "title": v.get("title") or "",
+                            "snippet": v_txt[:300],
+                            "url": v.get("url") or (f"https://www.youtube.com/watch?v={v.get('id')}" if v.get("id") else ""),
+                            "engagement": v.get("views") or v.get("comments") or 0,
+                        })
         for kw in kws[:2]:
             raw_items.extend(fetch_hn_public(kw, limit=4))
 
     if args.grok_file and os.path.exists(args.grok_file):
-        for line in open(args.grok_file, encoding="utf-8"):
+        for idx, line in enumerate(open(args.grok_file, encoding="utf-8"), start=1):
             s = line.strip()
             if len(s) > 20:
-                raw_items.append({"source": "Grok_X", "title": s[:120], "snippet": s, "url": "(Grok X export)", "engagement": 20})
+                raw_items.append({"source": "Grok_X", "title": s[:120], "snippet": s, "url": f"(Grok X export #{idx})", "engagement": 20})
 
     prior_seen = load_seen(args.seen_file)
     seen_urls = set()
@@ -228,10 +248,11 @@ def main():
     kept.sort(key=lambda x: (-x["score"], -int(x.get("engagement") or 0)))
     elapsed = round(time.time() - t0, 2)
 
+    mode_note = "离线过滤实采样本" if (args.input_json and os.path.exists(args.input_json)) else f"免费调用 `{api_calls}` 次 / 上限 `{args.max_calls}`"
     lines = [
-        "# Pain-to-Cash Radar 筛选简报",
+        "# Grok Money Radar 筛选简报",
         "",
-        f"> 扫描原始线索 `{len(seen_urls)}` 条｜踢掉同行软文 `{drops['DROP_SELLER']}` 条、大盘子 `{drops['DROP_GIANT']}` 条、纯白嫖 `{drops['DROP_FREEBIE']}` 条、弱信号 `{drops['DROP_LOW']}` 条｜**精选留存 `{len(kept)}` 条**｜耗时 `{elapsed}s`｜费用 `$0.00`（免费调用 `{api_calls}` 次 / 上限 `{args.max_calls}`）",
+        f"> 扫描原始线索 `{len(seen_urls)}` 条｜踢掉同行广告 `{drops['DROP_SELLER']}` 条、大项目 `{drops['DROP_GIANT']}` 条、纯白嫖 `{drops['DROP_FREEBIE']}` 条、弱信号 `{drops['DROP_LOW']}` 条｜**精选留存 `{len(kept)}` 条**｜耗时 `{elapsed}s`｜费用 `$0.00`（{mode_note}）",
         "",
         "| 分数 | 来源 | 原帖标题 | 命中信号 | 原始链接 |",
         "|---:|---|---|---|---|",
